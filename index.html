@@ -64,25 +64,31 @@ header p{margin:2px 0 0;color:var(--sub);font-size:15px}
 #ptext{width:100%;height:360px;padding:14px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font:14px/1.7 "Zen Maru Gothic",system-ui,sans-serif;resize:vertical}
 .copy{min-height:44px;padding:8px 22px;border:0;border-radius:12px;background:var(--red);color:#fff;font-weight:700;cursor:pointer;margin-bottom:12px}
 #copied{margin-left:10px;color:var(--sub);font-size:14px}
+.urlbox{margin:4px 0 16px}.urlbox label{display:block;font-weight:700;margin-bottom:6px}.urlbox label small{font-weight:400;color:var(--sub);font-size:14px;margin-left:6px}
+#urls{width:100%;height:96px;padding:10px 14px;border:1.5px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);font:14px/1.6 "Zen Maru Gothic",system-ui,sans-serif;resize:vertical}
+.urlbox p{margin:6px 0 0;font-size:14px;color:var(--sub)}
 .tag{display:inline-block;font-size:clamp(20px,4vw,26px);font-weight:700;color:var(--red);background:var(--bg);border:2px dashed var(--red);border-radius:12px;padding:6px 16px;margin:6px 0 10px}
 .band ol{margin:0;padding-left:1.4em;max-width:70ch}
 </style>
 <section class="band" id="prompt">
   <div>
     <h2><b>1</b>鑑定プロンプト</h2>
-    <p>ChatGPT・Claude・Geminiなど、ふだん使っているAIにこのプロンプトを貼ってください。AIの案内にそって、2026年に書いた記事の本文を1本ずつ貼り、全部貼れたら「はい」と送ると鑑定が始まります。3〜5本がおすすめです。年の前半の記事、思い入れのある記事、最近の記事を入れると、一年が見えやすくなります。</p>
+    <p>ChatGPT・Claude・Geminiなど、ふだん使っているAIにこのプロンプトを貼ってください。下の欄に2026年に書いた記事のURLを入れておくと、AIがURLから記事を読みます。読めなかった記事や、URLを入れなかったときは、AIの案内にそって本文を1本ずつ貼ってください。全部そろったら「はい」と送ると鑑定が始まります。3〜5本がおすすめです。年の前半の記事、思い入れのある記事、最近の記事を入れると、一年が見えやすくなります。</p>
+    <div class="urlbox"><label for="urls">記事のURL<small>あれば。1行に1本</small></label><textarea id="urls" placeholder="https://note.com/…"></textarea><p>入れたURLは、下のプロンプトの最後に入ります。URLを読めないAIもあるので、そのときはAIの案内にそって本文を貼ってください。</p></div>
     <button class="copy" id="copy">プロンプトをコピー</button><span id="copied" role="status"></span>
     <textarea id="ptext" readonly aria-label="鑑定プロンプト">あなたは「赤柴の一字鑑定所」の鑑定士です。
-これから私のnote記事を1本ずつ貼ります。全部そろったら、私の2026年を表す漢字一文字を選んでください。
+これから私のnote記事を1本ずつ受け取ります。全部そろったら、私の2026年を表す漢字一文字を選んでください。
 
 【進め方】
-1. このプロンプトを受け取ったら、まだ鑑定はしないでください。「鑑定所へようこそ。2026年に書いた記事の本文を、1本目から貼ってください」とだけ返してください
-2. 記事を1本受け取るたびに、次の2つだけを返してください
+1. このプロンプトを受け取ったら、まだ鑑定はしないでください
+　・いちばん下に【私の記事のURL】があるときは、そのURLの記事を読んでください。読めた記事は番号つきで並べ（例：1. タイトル）、それぞれにひとこと要約を添えてください。読めなかったURLは「読めませんでした」と書き、その記事の本文を貼るよう頼んでください。最後に「ほかの記事も貼りますか？　これで全部なら『はい』とだけ送ってください」と添えてください
+　・URLがないときは、「鑑定所へようこそ。2026年に書いた記事の本文を、1本目から貼ってください」とだけ返してください
+2. 記事の本文を1本受け取るたびに、次の2つだけを返してください（URLで読めた記事も、番号に数えます）
 　・これまでに受け取った記事を、番号つきで全部並べる（例：1. タイトル／2. タイトル）。最後の行に、今回の記事のひとこと要約
 　・「ほかの記事も貼りますか？　これで全部なら『はい』とだけ送ってください」
 3. 「はい」「OK」「おわり」など、終わりの合図が来たら、鑑定を始めてください
 4. 記事が2本以下で終わりの合図が来たときは、「もう1本あると、より正確に鑑定できます」と1回だけすすめてください。それでも終わりの合図なら、そのまま鑑定してください
-5. 番号が5になったときだけ（5本目を受け取ったときだけ）、「5本そろいました。鑑定を始めてよいですか？」と聞いてください。4本目までは言わないでください
+5. 記事が5本そろったときだけ（URLで読めた記事も合わせて、番号が5になったときだけ）、「5本そろいました。鑑定を始めてよいですか？」と聞いてください。4本目までは言わないでください
 6. 記事タイトルの一覧が貼られたときは、本文とは別の参考として受け取り、番号には数えないでください
 
 【記事の選び方のおすすめ】（1本目を頼むときに、ひとこと添えてもよい）
@@ -179,7 +185,7 @@ input[type=range]{width:100%;max-width:320px;height:44px;accent-color:var(--red)
       </div>
     </div>
     <div><button class="again" id="again">紙と筆のゆらぎを変える</button></div>
-    <p class="credit">書体：Yuji Boku／Yuji Syuku／Yuji Mai（SIL Open Font License）。落款「考える赤柴」は、考える赤柴からの記念の印です。</p>
+    <p class="credit">書体：Yuji Boku／Yuji Syuku／Yuji Mai（SIL Open Font License）。落款「考える赤柴」は、考える赤柴からの記念の印です。<br>v1.3（2026-12-15）</p>
   </section>
 </main>
 
@@ -466,6 +472,9 @@ const kv=$('#kv');
 $('#kasure').addEventListener('input',e=>{st.kasure=+e.target.value;kv.textContent=st.kasure<20?'ほとんどなし':st.kasure<60?'ふつう':'強め';later()});
 $('#again').addEventListener('click',()=>{st.seed++;render()});
 const pt=$('#ptext'),cp=$('#copied');
+// 記事のURLの欄：入れたURLを、プロンプトのいちばん下に足す
+const BASE=pt.value,ub=$('#urls');
+ub.addEventListener('input',()=>{const u=ub.value.split(/\s+/).filter(Boolean);pt.value=u.length?BASE+'\n\n【私の記事のURL】\n'+u.join('\n'):BASE;cp.textContent=''});
 $('#copy').addEventListener('click',async()=>{
   // まず、選んでコピーする昔ながらの方法（ページの枠の中でも通りやすい）
   pt.focus();pt.select();pt.setSelectionRange(0,pt.value.length);
