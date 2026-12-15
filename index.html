@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>赤柴の一字鑑定所 書作品メーカー</title>
+<title>赤柴の今年の一字鑑定所 書作品メーカー</title>
 <meta name="claude:search" content="漢字を一文字入れると、和紙に墨で書いたような書作品の画像を作り、赤い落款（はんこ）を添えるツール。書風・紙の色・かすれの強さ・画像の形（縦長の作品／横長の見出し）を選べる。今年の漢字、書道作品、筆文字ジェネレーターのような使い方ができる。一年のnote記事から一字を選ぶための鑑定プロンプトをコピーでき、参加用のハッシュタグも載っている。">
 <meta name="description" content="鑑定で出た一字を入れると、和紙に書いた作品になります。">
 <meta property="og:type" content="website">
-<meta property="og:title" content="赤柴の一字鑑定所 書作品メーカー">
+<meta property="og:title" content="赤柴の今年の一字鑑定所 書作品メーカー">
 <meta property="og:description" content="鑑定で出た一字を入れると、和紙に書いた作品になります。">
 <meta property="og:url" content="https://thinkingshiba0526-dot.github.io/ichiji-kanteisho/">
 <meta property="og:image" content="https://thinkingshiba0526-dot.github.io/ichiji-kanteisho/ogp.jpg">
@@ -39,7 +39,7 @@ header p{margin:2px 0 0;color:var(--sub);font-size:15px}
 <header>
   <div class="mark" aria-hidden="true">鑑</div>
   <div>
-    <h1>赤柴の一字鑑定所 <span style="color:var(--red)">書作品メーカー</span></h1>
+    <h1>赤柴の今年の一字鑑定所 <span style="color:var(--red);white-space:nowrap">書作品メーカー</span></h1>
     <p>鑑定で出た一字を入れると、和紙に書いた作品になります。</p>
   </div>
 </header>
@@ -234,6 +234,67 @@ function paper(ctx,W,H,tone,r){
   ctx.fillStyle=v;ctx.fillRect(0,0,W,H);
 }
 
+// 字の形から、場所ごとの画の向きを読み取るしくみ（小さく縮めた字の、ふちの傾きから計算する）
+function boxBlur(a,w,h,rad){
+  const t=new Float32Array(a.length),o=new Float32Array(a.length),n=2*rad+1;
+  for(let y=0;y<h;y++){let s=0;const b=y*w;
+    for(let i=-rad;i<=rad;i++)s+=a[b+Math.min(w-1,Math.max(0,i))];
+    for(let x=0;x<w;x++){t[b+x]=s/n;s+=a[b+Math.min(w-1,x+rad+1)]-a[b+Math.max(0,x-rad)]}}
+  for(let x=0;x<w;x++){let s=0;
+    for(let i=-rad;i<=rad;i++)s+=t[Math.min(h-1,Math.max(0,i))*w+x];
+    for(let y=0;y<h;y++){o[y*w+x]=s/n;s+=t[Math.min(h-1,y+rad+1)*w+x]-t[Math.max(0,y-rad)*w+x]}}
+  return o;
+}
+function Field(c,W,H,S){
+  const sc=3,w=Math.ceil(W/sc),h=Math.ceil(H/sc),N=w*h;
+  const sm=mk(w,h),sx=sm.getContext('2d');sx.drawImage(c,0,0,w,h);
+  const A=sx.getImageData(0,0,w,h).data,M=new Float32Array(N);
+  for(let i=0;i<N;i++)M[i]=A[i*4+3]/255;
+  const rb=Math.max(2,Math.round(S*0.025/sc)),rt=Math.max(3,Math.round(S*0.05/sc));
+  const B=boxBlur(boxBlur(M,w,h,rb),w,h,rb);
+  let xx=new Float32Array(N),xy=new Float32Array(N),yy=new Float32Array(N);
+  for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=y*w+x,gx=B[i+1]-B[i-1],gy=B[i+w]-B[i-w];xx[i]=gx*gx;xy[i]=gx*gy;yy[i]=gy*gy}
+  xx=boxBlur(boxBlur(xx,w,h,rt),w,h,rt);xy=boxBlur(boxBlur(xy,w,h,rt),w,h,rt);yy=boxBlur(boxBlur(yy,w,h,rt),w,h,rt);
+  const id=(px,py)=>Math.min(h-1,Math.max(0,py/sc|0))*w+Math.min(w-1,Math.max(0,px/sc|0));
+  this.inside=(px,py)=>px>=0&&py>=0&&px<W&&py<H&&M[id(px,py)]>0.5;
+  this.edge=(px,py)=>B[id(px,py)];
+  this.coh=(px,py)=>{const i=id(px,py),a=xx[i]-yy[i];return Math.sqrt(a*a+4*xy[i]*xy[i])/(xx[i]+yy[i]+1e-9)};
+  this.dir=(px,py)=>{const i=id(px,py),th=0.5*Math.atan2(2*xy[i],xx[i]-yy[i])+Math.PI/2;let d=[Math.cos(th),Math.sin(th)];
+    // 筆の進む向きにそろえる：縦の画は上から下、横の画は左から右
+    if(Math.abs(d[1])>0.38?d[1]<0:d[0]<0)d=[-d[0],-d[1]];return d};
+  this.run=(px,py,d,max,st)=>{let g=0;for(;g<max;g+=st){px+=d[0]*st;py+=d[1]*st;if(!this.inside(px,py))break}return g};
+  // 画の太さ：墨のふちからの距離。払い・ハネの先は、まわりより細くなっている
+  const D=new Float32Array(N);for(let i=0;i<N;i++)D[i]=M[i]>0.5?1e9:0;
+  const R2=1.4142;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x;if(!D[i])continue;let v=D[i];
+    if(x>0)v=Math.min(v,D[i-1]+1);if(y>0){v=Math.min(v,D[i-w]+1);if(x>0)v=Math.min(v,D[i-w-1]+R2);if(x<w-1)v=Math.min(v,D[i-w+1]+R2)}D[i]=v}
+  for(let y=h-1;y>=0;y--)for(let x=w-1;x>=0;x--){const i=y*w+x;if(!D[i])continue;let v=D[i];
+    if(x<w-1)v=Math.min(v,D[i+1]+1);if(y<h-1){v=Math.min(v,D[i+w]+1);if(x<w-1)v=Math.min(v,D[i+w+1]+R2);if(x>0)v=Math.min(v,D[i+w-1]+R2)}D[i]=v}
+  const ins=[];for(let i=0;i<N;i++)if(D[i]>0)ins.push(D[i]);ins.sort((a,b)=>a-b);
+  const T=Math.max(2,ins[Math.floor(ins.length*0.9)]||2),rr=Math.max(2,Math.round(T*2));
+  const mx=(a,hz)=>{const o=new Float32Array(N);for(let y=0;y<h;y++)for(let x=0;x<w;x++){let v=0;
+    for(let k=-rr;k<=rr;k++){const xx2=hz?x+k:x,yy2=hz?y:y+k;if(xx2<0||yy2<0||xx2>=w||yy2>=h)continue;const q=a[yy2*w+xx2];if(q>v)v=q}o[y*w+x]=v}return o};
+  const Dm=mx(mx(D,1),0);
+  this.half=(px,py)=>D[id(px,py)]*sc;            // その場所の、ふちまでの距離（画の半分の太さ）
+  // 払い・ハネの先を探す：画の中心の線の上で、まわりの太いところより細く、
+  // 細くなる向きへ少し進むと画が終わる（＝抜けていく）ところ
+  const Dg=(gx,gy)=>{gx=Math.round(gx);gy=Math.round(gy);return gx<0||gy<0||gx>=w||gy>=h?0:D[gy*w+gx]};
+  this.tips=[];
+  for(let gy=1;gy<h-1;gy++)for(let gx=1;gx<w-1;gx++){
+    const i=gy*w+gx,v=D[i];
+    if(v<1.5||v/Dm[i]>0.62)continue;
+    let d=this.dir((gx+0.5)*sc,(gy+0.5)*sc);
+    if(Dg(gx-d[1],gy+d[0])>v+0.01||Dg(gx+d[1],gy-d[0])>v+0.01)continue; // 画の中心の線だけ
+    if(Dg(gx+d[0]*2,gy+d[1]*2)>Dg(gx-d[0]*2,gy-d[1]*2))d=[-d[0],-d[1]];  // 細くなる向きへ
+    let g=0,cx=gx,cy=gy;for(;g<T*3;g++){cx+=d[0];cy+=d[1];if(Dg(cx,cy)<=0)break}
+    if(g>=T*3)continue;
+    if(Dg(gx-d[0]*T*1.5,gy-d[1]*T*1.5)<v*1.35)continue;          // 後ろが太い（だんだん細くなって抜ける）ところだけ
+    if(Dg(gx+d[0]*Math.min(g*0.5,T),gy+d[1]*Math.min(g*0.5,T))>v)continue;
+    this.tips.push([(gx+0.5)*sc,(gy+0.5)*sc,d[0],d[1]]);
+  }
+  this.T=T;
+}
+
 function ink(W,H,ch,box,r){
   const c=mk(W,H),x=c.getContext('2d');
   const fam=`"${FAM[st.style]}"`;
@@ -248,22 +309,51 @@ function ink(W,H,ch,box,r){
   x.fillStyle='#000';x.fillText(ch,px,py);
   if(st.style==='boku'){x.strokeStyle='#000';x.lineJoin='round';x.lineWidth=S*0.022;x.strokeText(ch,px,py)}
   const bb={x:box.cx-gw/2,y:box.cy-gh/2,w:gw,h:gh};
-  // かすれ（筆の向きにそろった、まとまりのある筋）
-  const ang={boku:-0.32,syuku:-0.04,mai:-0.16}[st.style],K=st.kasure/100;
+  // かすれ：払い・ハネ（画がだんだん細くなって抜けるところ）だけに入れる。
+  // 字の形から画の向きを読み取り、細くなる先へ向かって筋を流す。筋は手前から始まり、先へ行くほど強くなる
+  const K=st.kasure/100;
+  const f=new Field(c,W,H,S);
   x.globalCompositeOperation='destination-out';x.lineCap='round';
-  const zones=Math.round(1+K*5);
-  for(let z=0;z<zones;z++){
-    const zx=bb.x+r()*bb.w,zy=bb.y+r()*bb.h,zr=S*(0.06+r()*0.12),za=ang+(r()-0.5)*0.25,len=S*(0.12+r()*0.2);
-    const n=Math.round((25+K*110)*(zr/S)*8);
+  const zones=Math.round(1+K*7),step=Math.max(2,S*0.003),used=[];  for(let z=0;z<zones&&f.tips.length;z++){
+    // 払い・ハネの先を1つ選ぶ（前に選んだ先と近すぎるところは避ける）
+    let sd=null;
+    for(let t=0;t<80&&!sd;t++){
+      const [px,py,dx,dy]=f.tips[Math.floor(r()*f.tips.length)];
+      // 下へ抜ける払い、右へ抜ける払い、字の下半分で上へ跳ねるハネを優先。
+      // 字の上のほうで上や左へ尖った先は、書き始めのことが多いので、ほとんど選ばない
+      const low=py>bb.y+bb.h*0.5;
+      const wt=dy>0.35?3:dx>0.6?2.2:(dy<-0.35&&low)?2:0.12;
+      if(r()*3>wt)continue;
+      if(used.some(([ux,uy])=>Math.hypot(ux-px,uy-py)<S*0.12))continue;
+      sd={px,py,d:[dx,dy]};used.push([px,py]);
+    }
+    if(!sd)continue;
+    const len=S*(0.08+r()*0.1)*(0.7+K*0.6);
+    // 先から少し戻ったところ（まだ画が太いところ）から始める
+    const bx=sd.px-sd.d[0]*len*0.7,by=sd.py-sd.d[1]*len*0.7;
+    const hw=f.inside(bx,by)?f.half(bx,by):f.half(sd.px,sd.py);
+    const bw=Math.max(S*0.015,hw*1.8),n=Math.round((6+K*24)*Math.min(1.6,bw/(S*0.05)));
+    const q=[-sd.d[1],sd.d[0]];
     for(let i=0;i<n;i++){
-      const o=(r()-0.5)*2*zr,along=(r()-0.5)*len*0.6;
-      const sx=zx+Math.cos(za)*along-Math.sin(za)*o,sy=zy+Math.sin(za)*along+Math.cos(za)*o;
-      const l=len*(0.3+r()*0.7);
-      x.strokeStyle=`rgba(0,0,0,${0.18+r()*0.45})`;x.lineWidth=0.6+r()*S*0.003;
-      x.beginPath();x.moveTo(sx,sy);x.lineTo(sx+Math.cos(za)*l,sy+Math.sin(za)*l);x.stroke();
+      const o=(r()-0.5)*bw,back=r()*len*0.2;
+      let px=bx+q[0]*o+sd.d[0]*back,py=by+q[1]*o+sd.d[1]*back,pv=sd.d;
+      if(!f.inside(px,py))continue;
+      const L=len*(0.9+r()*0.6),a0=0.25+r()*0.6;
+      x.lineWidth=0.5+r()*S*0.0022;
+      for(let g=0;g<L;g+=step){
+        let v=f.dir(px,py);if(v[0]*pv[0]+v[1]*pv[1]<0)v=[-v[0],-v[1]];
+        let nx=pv[0]*0.7+v[0]*0.3,ny=pv[1]*0.7+v[1]*0.3;const m=Math.hypot(nx,ny)||1;pv=[nx/m,ny/m];
+        const qx=px+pv[0]*step,qy=py+pv[1]*step;
+        if(!f.inside(qx,qy))break;
+        if(r()>0.04){
+          x.strokeStyle=`rgba(0,0,0,${a0*Math.min(1,g/(L*0.45)+0.05)})`;
+          x.beginPath();x.moveTo(px,py);x.lineTo(qx,qy);x.stroke();
+        }
+        px=qx;py=qy;
+      }
     }
   }
-  for(let i=0;i<K*S*0.3;i++){x.fillStyle=`rgba(0,0,0,${0.2+r()*0.5})`;x.beginPath();x.arc(bb.x+r()*bb.w,bb.y+r()*bb.h,0.5+r()*1.4,0,7);x.fill()}
+  for(let i=0;i<K*S*0.05;i++){const px=bb.x+r()*bb.w,py=bb.y+r()*bb.h;if(f.edge(px,py)>0.9)continue;x.fillStyle=`rgba(0,0,0,${0.2+r()*0.5})`;x.beginPath();x.arc(px,py,0.5+r()*1.4,0,7);x.fill()}
   // 墨の色と濃淡
   x.globalCompositeOperation='source-in';
   const g=x.createLinearGradient(bb.x,bb.y,bb.x+bb.w,bb.y+bb.h);
